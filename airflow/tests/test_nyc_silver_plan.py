@@ -26,17 +26,30 @@ def tasks_by_key(s):
 
 
 def cluster(s):
-    return s["job_clusters"][0]["new_cluster"]
+    return s["tasks"][0]["new_cluster"]
 
 
-def test_a_chunk_is_gate1_then_silver_then_gate2_on_one_cluster():
+def test_a_chunk_is_gate1_then_silver_then_gate2():
     s = spec()
     t = tasks_by_key(s)
     assert [x["task_key"] for x in s["tasks"]] == ["gate1", "silver", "gate2"]
     assert "depends_on" not in t["gate1"]
     assert t["silver"]["depends_on"] == [{"task_key": "gate1"}]  # bad bronze data cannot reach silver
     assert t["gate2"]["depends_on"] == [{"task_key": "silver"}]  # bad silver data cannot reach gold
-    assert len(s["job_clusters"]) == 1 and all(x["job_cluster_key"] == "main" for x in s["tasks"])
+
+
+def test_no_shared_job_cluster_because_runs_submit_rejects_it():
+    s = spec()
+    assert "job_clusters" not in s
+    assert all("job_cluster_key" not in x and "new_cluster" in x for x in s["tasks"])  # each task names its compute
+    assert "job_cluster_key" not in str(s)
+
+
+def test_an_existing_cluster_is_shared_by_all_the_tasks():
+    s = spec(existing_cluster_id="0101-123456-abcd")
+    assert [x["existing_cluster_id"] for x in s["tasks"]] == ["0101-123456-abcd"] * 3
+    assert not any("new_cluster" in x for x in s["tasks"])
+    assert [x["task_key"] for x in s["tasks"]] == ["gate1", "silver", "gate2"]
 
 
 def test_the_default_quality_engine_needs_no_library_and_no_special_cluster():

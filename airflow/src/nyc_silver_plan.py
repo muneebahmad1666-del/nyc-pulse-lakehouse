@@ -3,6 +3,8 @@
 Put this file in ./src next to nyc_bronze_plan.py (it reuses its cluster presets and chunking).
 """
 
+import copy
+
 import nyc_bronze_plan as bp
 
 GRAINS = ("window", "month", "day")
@@ -61,11 +63,13 @@ def validate_params(params):
     }
 
 
-def _python_task(key, python_file, parameters, libraries=None, depends_on=None):
+def _python_task(key, python_file, parameters, compute, libraries=None, depends_on=None):
+    """`compute` is {"existing_cluster_id": ...} or {"new_cluster": {...}}. The runs/submit API does not accept
+    a shared job cluster (job_clusters + job_cluster_key), so every task names its own compute."""
     task = {
         "task_key": key,
-        "job_cluster_key": "main",
         "spark_python_task": {"python_file": python_file, "source": "GIT", "parameters": parameters},
+        **copy.deepcopy(compute),
     }
     if libraries:
         task["libraries"] = libraries
@@ -97,8 +101,13 @@ def build_silver_run_spec(
     quality_engine="native",
     optimize=False,
     runtime_engine=None,
+    existing_cluster_id=None,
 ):
-    """One Databricks run for one window: gate 1 -> silver -> gate 2 on ONE cluster.
+    """One Databricks run for one window: gate 1 -> silver -> gate 2.
+
+    Compute: with existing_cluster_id all the tasks run on that one cluster (no start-up per task, and its
+    settings are yours: put the Spark conf of SILVER_SPARK_CONF in it). Without it every task starts its own
+    new_cluster from the env preset (three start-ups per chunk), because runs/submit has no shared job cluster.
 
     A task that fails stops the ones after it, so bad bronze data never reaches silver, and bad silver
     data never reaches gold. A dry run only counts rows (no quality tasks).
@@ -122,16 +131,6 @@ def build_silver_run_spec(
     ] + (["--warn-only"] if warn_only else [])
     libraries = QUALITY_LIBRARIES if quality_engine == "deequ" else None
 
-    use_quality = with_quality and not dry_run
-    tasks = []
-    if use_quality:
-        tasks.append(_python_task("gate1", quality_file, ["--gate", "1", *quality_args], libraries))
-    tasks.append(_python_task("silver", silver_file, silver_args, depends_on=["gate1"] if use_quality else None))
-    if use_quality:
-        tasks.append(
-            _python_task("gate2", quality_file, ["--gate", "2", *quality_args], libraries, depends_on=["silver"])
-        )
-
     cluster = dict(bp.CLUSTERS[env])  # a copy: the presets of the bronze DAG must not change
     cluster["spark_conf"] = {**cluster.get("spark_conf", {}), **SILVER_SPARK_CONF}
     if quality_engine == "deequ":
@@ -140,10 +139,25 @@ def build_silver_run_spec(
         cluster["runtime_engine"] = runtime_engine
     if run_as_user:
         cluster["single_user_name"] = run_as_user
+    compute = {"existing_cluster_id": existing_cluster_id} if existing_cluster_id else {"new_cluster": cluster}
+
+    use_quality = with_quality and not dry_run
+    tasks = []
+    if use_quality:
+        tasks.append(_python_task("gate1", quality_file, ["--gate", "1", *quality_args], compute, libraries))
+    tasks.append(
+        _python_task("silver", silver_file, silver_args, compute, depends_on=["gate1"] if use_quality else None)
+    )
+    if use_quality:
+        tasks.append(
+            _python_task(
+                "gate2", quality_file, ["--gate", "2", *quality_args], compute, libraries, depends_on=["silver"]
+            )
+        )
+
     return {
         "run_name": f"nyc-silver {env} {start}..{end}" + (" (dry run)" if dry_run else ""),
         "timeout_seconds": bp.TIMEOUT_SECONDS[env],
         "git_source": {"git_url": git_url, "git_provider": "gitHub", "git_branch": git_branch},
-        "job_clusters": [{"job_cluster_key": "main", "new_cluster": cluster}],
         "tasks": tasks,
     }
