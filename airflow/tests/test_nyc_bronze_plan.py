@@ -5,13 +5,14 @@ Run:  pip install pytest && pytest -q test_nyc_bronze_plan.py
 
 from datetime import date
 
-import pytest
-
 import nyc_bronze_plan as plan
+import pytest
 
 
 def test_all_makes_one_piece():
-    assert plan.make_chunks(date(2019, 2, 1), date(2026, 10, 31), "all") == [(date(2019, 2, 1), date(2026, 10, 31))]
+    assert plan.make_chunks(date(2019, 2, 1), date(2026, 10, 31), "all") == [
+        (date(2019, 2, 1), date(2026, 10, 31))
+    ]
 
 
 def test_year_chunks_end_on_31_december_and_leave_no_gaps():
@@ -26,10 +27,16 @@ def test_year_chunks_end_on_31_december_and_leave_no_gaps():
 
 def test_quarter_and_month_chunks():
     q = plan.make_chunks(date(2025, 11, 15), date(2026, 4, 10), "quarter")
-    assert q == [(date(2025, 11, 15), date(2025, 12, 31)), (date(2026, 1, 1), date(2026, 3, 31)),
-                 (date(2026, 4, 1), date(2026, 4, 10))]
+    assert q == [
+        (date(2025, 11, 15), date(2025, 12, 31)),
+        (date(2026, 1, 1), date(2026, 3, 31)),
+        (date(2026, 4, 1), date(2026, 4, 10)),
+    ]
     m = plan.make_chunks(date(2024, 2, 1), date(2024, 3, 31), "month")
-    assert m == [(date(2024, 2, 1), date(2024, 2, 29)), (date(2024, 3, 1), date(2024, 3, 31))]
+    assert m == [
+        (date(2024, 2, 1), date(2024, 2, 29)),
+        (date(2024, 3, 1), date(2024, 3, 31)),
+    ]
     assert len(plan.make_chunks(date(2019, 2, 1), date(2026, 10, 31), "month")) == 93
 
 
@@ -47,7 +54,9 @@ def test_bad_chunk_or_reversed_window_is_rejected():
 
 
 def test_form_is_validated_and_defaulted():
-    p = plan.validate_params({"env": "prod", "start": "2019-02-01", "end": "2026-10-31", "chunk": "year"})
+    p = plan.validate_params(
+        {"env": "prod", "start": "2019-02-01", "end": "2026-10-31", "chunk": "year"}
+    )
     assert p["env"] == "prod" and p["start"] == date(2019, 2, 1)
     assert p["sources"] == list(plan.SOURCES) and p["raw_prefix"] == "raw"
     assert p["dry_run"] is True  # the safe default
@@ -59,7 +68,12 @@ def test_form_is_validated_and_defaulted():
         {"env": "staging", "start": "2025-11-01", "end": "2025-11-30"},
         {"env": "dev", "start": "2025-11-1", "end": "2025-11-30"},
         {"env": "dev", "start": "2025-12-01", "end": "2025-11-30"},
-        {"env": "dev", "start": "2025-11-01", "end": "2025-11-30", "sources": ["gdelt"]},
+        {
+            "env": "dev",
+            "start": "2025-11-01",
+            "end": "2025-11-30",
+            "sources": ["gdelt"],
+        },
         {"env": "dev", "start": "2025-11-01", "end": "2025-11-30", "chunk": "decade"},
         {"env": "dev", "end": "2025-11-30"},
     ],
@@ -70,9 +84,18 @@ def test_bad_forms_are_rejected(bad):
 
 
 def spec(**kw):
-    base = dict(env="dev", start=date(2025, 11, 1), end=date(2025, 11, 30), sources=["311", "permits"],
-                raw_prefix="raw", dry_run=False, bucket="b", git_url="https://github.com/x/y",
-                git_branch="main", python_file="databricks/bronze/ingest/nyc_ingest.py")
+    base = dict(
+        env="dev",
+        start=date(2025, 11, 1),
+        end=date(2025, 11, 30),
+        sources=["311", "permits"],
+        raw_prefix="raw",
+        dry_run=False,
+        bucket="b",
+        git_url="https://github.com/x/y",
+        git_branch="main",
+        python_file="databricks/bronze/ingest/nyc_ingest.py",
+    )
     base.update(kw)
     return plan.build_run_spec(**base)
 
@@ -93,7 +116,10 @@ def test_dry_run_flag_and_name():
 
 
 def test_each_environment_gets_its_own_cluster_and_the_driver_is_not_spot():
-    dev, prod = spec(env="dev")["tasks"][0]["new_cluster"], spec(env="prod")["tasks"][0]["new_cluster"]
+    dev, prod = (
+        spec(env="dev")["tasks"][0]["new_cluster"],
+        spec(env="prod")["tasks"][0]["new_cluster"],
+    )
     assert dev["num_workers"] == 1 and "autoscale" not in dev
     assert prod["autoscale"] == {"min_workers": 2, "max_workers": 4}
     for c in (dev, prod):
@@ -104,4 +130,9 @@ def test_each_environment_gets_its_own_cluster_and_the_driver_is_not_spot():
 def test_the_shared_cluster_presets_are_not_changed_by_building_a_spec():
     spec(run_as_user="me@example.com")
     assert "single_user_name" not in plan.CLUSTERS["dev"]
-    assert spec(run_as_user="me@example.com")["tasks"][0]["new_cluster"]["single_user_name"] == "me@example.com"
+    assert (
+        spec(run_as_user="me@example.com")["tasks"][0]["new_cluster"][
+            "single_user_name"
+        ]
+        == "me@example.com"
+    )

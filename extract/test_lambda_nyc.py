@@ -17,7 +17,7 @@ from botocore.exceptions import ClientError
 os.environ.setdefault("BUCKET", "test-bucket")
 os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
 
-import lambda_nyc as ln  # noqa: E402
+import lambda_nyc as ln
 
 
 class FakeS3:

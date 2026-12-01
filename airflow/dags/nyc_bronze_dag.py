@@ -34,15 +34,22 @@ except ImportError:  # Airflow 2.x
     from airflow.decorators import dag, task
     from airflow.models.param import Param
 
-from airflow.providers.databricks.operators.databricks import DatabricksSubmitRunOperator
-
 import nyc_bronze_plan as plan_lib
+from airflow.providers.databricks.operators.databricks import (
+    DatabricksSubmitRunOperator,
+)
 
 BUCKET = os.environ.get("BUCKET", "tb-scale-lakehouse-852824353987-us-east-1-an")
-GIT_URL = os.environ.get("NYC_GIT_URL", "https://github.com/muneebahmad1666-del/tb-scale-lakehouse")
+GIT_URL = os.environ.get(
+    "NYC_GIT_URL", "https://github.com/muneebahmad1666-del/tb-scale-lakehouse"
+)
 GIT_BRANCH = os.environ.get("NYC_GIT_BRANCH", "main")
-PYTHON_FILE = os.environ.get("NYC_BRONZE_PATH", "databricks/bronze/ingest/nyc_ingest.py")  # path inside the repo
-RUN_AS_USER = os.environ.get("DATABRICKS_RUN_AS_USER")  # your Databricks login email, if the cluster asks for it
+PYTHON_FILE = os.environ.get(
+    "NYC_BRONZE_PATH", "databricks/bronze/ingest/nyc_ingest.py"
+)  # path inside the repo
+RUN_AS_USER = os.environ.get(
+    "DATABRICKS_RUN_AS_USER"
+)  # your Databricks login email, if the cluster asks for it
 
 
 @dag(
@@ -52,15 +59,38 @@ RUN_AS_USER = os.environ.get("DATABRICKS_RUN_AS_USER")  # your Databricks login 
     catchup=False,
     max_active_runs=1,
     params={
-        "env": Param("dev", type="string", enum=["dev", "prod"], description="dev = small test, prod = full data"),
-        "start": Param("2025-11-01", type="string", description="First day, like 2025-11-01"),
-        "end": Param("2025-11-30", type="string", description="Last day, like 2025-11-30"),
-        "sources": Param(list(plan_lib.SOURCES), type="array",
-                         items={"type": "string", "enum": list(plan_lib.SOURCES)}, description="Sources to ingest"),
-        "chunk": Param("all", type="string", enum=list(plan_lib.CHUNKS),
-                       description="How to cut the window into Databricks runs (one cluster start each)"),
-        "raw_prefix": Param("raw", type="string", description="raw = real data, raw/test = tiny test data"),
-        "dry_run": Param(True, type="boolean", description="true = only list what would be read"),
+        "env": Param(
+            "dev",
+            type="string",
+            enum=["dev", "prod"],
+            description="dev = small test, prod = full data",
+        ),
+        "start": Param(
+            "2025-11-01", type="string", description="First day, like 2025-11-01"
+        ),
+        "end": Param(
+            "2025-11-30", type="string", description="Last day, like 2025-11-30"
+        ),
+        "sources": Param(
+            list(plan_lib.SOURCES),
+            type="array",
+            items={"type": "string", "enum": list(plan_lib.SOURCES)},
+            description="Sources to ingest",
+        ),
+        "chunk": Param(
+            "all",
+            type="string",
+            enum=list(plan_lib.CHUNKS),
+            description="How to cut the window into Databricks runs (one cluster start each)",
+        ),
+        "raw_prefix": Param(
+            "raw",
+            type="string",
+            description="raw = real data, raw/test = tiny test data",
+        ),
+        "dry_run": Param(
+            True, type="boolean", description="true = only list what would be read"
+        ),
     },
     doc_md=__doc__,
     tags=["nyc", "bronze", "databricks"],
@@ -74,9 +104,17 @@ def nyc_bronze():
         for lo, hi in plan_lib.make_chunks(p["start"], p["end"], p["chunk"]):
             specs.append(
                 plan_lib.build_run_spec(
-                    env=p["env"], start=lo, end=hi, sources=p["sources"], raw_prefix=p["raw_prefix"],
-                    dry_run=p["dry_run"], bucket=BUCKET, git_url=GIT_URL, git_branch=GIT_BRANCH,
-                    python_file=PYTHON_FILE, run_as_user=RUN_AS_USER,
+                    env=p["env"],
+                    start=lo,
+                    end=hi,
+                    sources=p["sources"],
+                    raw_prefix=p["raw_prefix"],
+                    dry_run=p["dry_run"],
+                    bucket=BUCKET,
+                    git_url=GIT_URL,
+                    git_branch=GIT_BRANCH,
+                    python_file=PYTHON_FILE,
+                    run_as_user=RUN_AS_USER,
                 )
             )
         return specs
