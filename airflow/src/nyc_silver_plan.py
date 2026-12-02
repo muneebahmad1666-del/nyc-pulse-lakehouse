@@ -102,12 +102,14 @@ def build_silver_run_spec(
     optimize=False,
     runtime_engine=None,
     existing_cluster_id=None,
+    max_workers=None,
 ):
     """One Databricks run for one window: gate 1 -> silver -> gate 2.
 
     Compute: with existing_cluster_id all the tasks run on that one cluster (no start-up per task, and its
     settings are yours: put the Spark conf of SILVER_SPARK_CONF in it). Without it every task starts its own
     new_cluster from the env preset (three start-ups per chunk), because runs/submit has no shared job cluster.
+    max_workers caps the autoscaling of that new_cluster so driver + workers stay under your AWS vCPU limit.
 
     A task that fails stops the ones after it, so bad bronze data never reaches silver, and bad silver
     data never reaches gold. A dry run only counts rows (no quality tasks).
@@ -135,6 +137,13 @@ def build_silver_run_spec(
     cluster["spark_conf"] = {**cluster.get("spark_conf", {}), **SILVER_SPARK_CONF}
     if quality_engine == "deequ":
         cluster["spark_env_vars"] = {**cluster.get("spark_env_vars", {}), "SPARK_VERSION": "3.5"}  # PyDeequ reads this
+    if max_workers:  # keep driver + workers inside the AWS vCPU quota (m5d.xlarge = 4 vCPU per node)
+        cluster.pop("num_workers", None)
+        cluster.pop("autoscale", None)
+        if max_workers == 1:
+            cluster["num_workers"] = 1
+        else:
+            cluster["autoscale"] = {"min_workers": 1, "max_workers": max_workers}
     if runtime_engine:  # "PHOTON" (vectorised engine) when the node type supports it
         cluster["runtime_engine"] = runtime_engine
     if run_as_user:

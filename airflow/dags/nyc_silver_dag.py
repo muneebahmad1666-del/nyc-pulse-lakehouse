@@ -29,7 +29,7 @@ Stream mode and grain `window` have no such limit. The usual prod order is:
   3. sources 311, citibike, tlc, 2019-02-01..2026-10-31, chunk year, parallel 6, optimize on
 
 Needs the `databricks_default` Airflow connection. Optional .env: NYC_GIT_URL, NYC_GIT_BRANCH,
-NYC_SILVER_PATH, NYC_QUALITY_PATH, NYC_PII_SALT, DATABRICKS_RUN_AS_USER, NYC_RUNTIME_ENGINE (PHOTON), NYC_CLUSTER_ID.
+NYC_SILVER_PATH, NYC_QUALITY_PATH, NYC_PII_SALT, DATABRICKS_RUN_AS_USER, NYC_RUNTIME_ENGINE (PHOTON), NYC_CLUSTER_ID, NYC_MAX_WORKERS (cap the autoscaling).
 Files: this goes in ./dags; nyc_silver_plan.py goes in ./src.
 """
 
@@ -57,6 +57,7 @@ PII_SALT = os.environ.get("NYC_PII_SALT")  # shown in the Databricks run page: u
 RUN_AS_USER = os.environ.get("DATABRICKS_RUN_AS_USER")
 RUNTIME_ENGINE = os.environ.get("NYC_RUNTIME_ENGINE")  # "PHOTON" when the node type supports it
 CLUSTER_ID = os.environ.get("NYC_CLUSTER_ID")  # an existing cluster for all tasks (optional)
+MAX_WORKERS = int(os.environ["NYC_MAX_WORKERS"]) if os.environ.get("NYC_MAX_WORKERS") else None  # vCPU quota guard
 
 
 @dag(
@@ -127,6 +128,7 @@ def nyc_silver():
                     optimize=p["optimize"],
                     runtime_engine=RUNTIME_ENGINE,
                     existing_cluster_id=CLUSTER_ID,
+                    max_workers=MAX_WORKERS,
                 )
             )
         return specs

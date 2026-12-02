@@ -142,3 +142,13 @@ def test_defaults_are_the_safe_ones():
     p = plan.validate_params({"env": "dev", "start": "2025-11-01", "end": "2025-11-30"})
     assert p["dry_run"] is True and p["with_quality"] is True and p["warn_only"] is False
     assert (p["mode"], p["parallel"], p["quality_engine"], p["optimize"]) == ("batch", 4, "native", False)
+
+
+def test_max_workers_caps_the_cluster_so_it_fits_the_vcpu_quota():
+    c = cluster(spec(max_workers=2))
+    assert c["autoscale"] == {"min_workers": 1, "max_workers": 2} and "num_workers" not in c
+    one = cluster(spec(max_workers=1))
+    assert one["num_workers"] == 1 and "autoscale" not in one
+    assert "autoscale" not in str(bronze_plan.CLUSTERS)  # the preset itself is untouched
+    # driver + max workers, 4 vCPU each (m5d.xlarge), must stay under a limit of 16
+    assert (1 + c["autoscale"]["max_workers"]) * 4 <= 16
