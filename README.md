@@ -57,6 +57,65 @@ Everything is stored in one S3 bucket. The raw files live under `raw/`, and the 
 `s3://<bucket>/<env>/tables/{bronze,silver,gold}/<table>`, with `<env>` = `dev` (a small test, November 2025) or `prod`
 (all the data). Run logs and quality results are Delta tables in `<env>/state/`.
 
+## Screenshots
+
+> GitHub has no real tabs, so each group below is a collapsible section. The image files are in `docs/images/`; the
+> list of file names and what each one shows is in [`docs/images/README.md`](docs/images/README.md).
+
+<details>
+<summary><b>Orchestration (Airflow)</b></summary>
+
+<img src="images/airflow-dags.png" alt="Airflow DAG list" width="800">
+<img src="images/airflow-trigger-form.png" alt="Airflow trigger form" width="800">
+<img src="images/airflow-extract-run.png" alt="A nyc_extract run" width="800">
+<img src="images/airflow-bronze-run.png" alt="A nyc_bronze run" width="800">
+<img src="images/airflow-silver-run.png" alt="A nyc_silver run" width="800">
+<img src="images/airflow-gold-run.png" alt="A nyc_gold run" width="800">
+
+</details>
+
+<details>
+<summary><b>Extract and bronze</b></summary>
+
+<img src="images/s3-raw-layout.png" alt="S3 raw folder layout and manifests" width="800">
+<img src="images/bronze-run-log.png" alt="Bronze run log" width="800">
+
+</details>
+
+<details>
+<summary><b>Compute and storage (Databricks, S3, Unity Catalog)</b></summary>
+
+<img src="images/databricks-job-run.png" alt="Databricks job run" width="800">
+<img src="images/s3-bucket-layout.png" alt="S3 bucket layout" width="800">
+<img src="images/unity-catalog-tables.png" alt="Unity Catalog tables" width="800">
+
+</details>
+
+<details>
+<summary><b>Data quality</b></summary>
+
+<img src="images/quality-results.png" alt="Quality gate results" width="800">
+<img src="images/silver-run-log.png" alt="Silver run log" width="800">
+
+</details>
+
+<details>
+<summary><b>Gold and dbt docs</b></summary>
+
+<img src="images/dbt-lineage.png" alt="dbt lineage graph" width="800">
+<img src="images/dbt-docs-model.png" alt="dbt docs model page" width="800">
+<img src="images/dbt-build-log.png" alt="dbt build log" width="800">
+<img src="images/gold-sample-query.png" alt="A gold query" width="800">
+
+</details>
+
+<details>
+<summary><b>Testing</b></summary>
+
+<img src="images/pytest-results.png" alt="pytest results" width="800">
+
+</details>
+
 ## Data sources
 
 | Source | What it is | How it is extracted | What lands in `raw/` |
@@ -197,64 +256,6 @@ gold against silver. Details are in [`databricks/gold/nyc_gold/README.md`](datab
 | Gold build | 16 models, 1 seed, 138 tests at the time: 124 seconds |
 | Latest gold run | `PASS=151 WARN=5 ERROR=0 SKIP=0 TOTAL=156` |
 
-## Screenshots
-
-> GitHub has no real tabs, so each group below is a collapsible section. The image files are in `docs/images/`; the
-> list of file names and what each one shows is in [`docs/images/README.md`](docs/images/README.md).
-
-<details>
-<summary><b>Orchestration (Airflow)</b></summary>
-
-<img src="images/airflow-dags.png" alt="Airflow DAG list" width="800">
-<img src="images/airflow-trigger-form.png" alt="Airflow trigger form" width="800">
-<img src="images/airflow-extract-run.png" alt="A nyc_extract run" width="800">
-<img src="images/airflow-bronze-run.png" alt="A nyc_bronze run" width="800">
-<img src="images/airflow-silver-run.png" alt="A nyc_silver run" width="800">
-<img src="images/airflow-gold-run.png" alt="A nyc_gold run" width="800">
-
-</details>
-
-<details>
-<summary><b>Extract and bronze</b></summary>
-
-<img src="images/s3-raw-layout.png" alt="S3 raw folder layout and manifests" width="800">
-<img src="images/bronze-run-log.png" alt="Bronze run log" width="800">
-
-</details>
-
-<details>
-<summary><b>Compute and storage (Databricks, S3, Unity Catalog)</b></summary>
-
-<img src="images/databricks-job-run.png" alt="Databricks job run" width="800">
-<img src="images/s3-bucket-layout.png" alt="S3 bucket layout" width="800">
-<img src="images/unity-catalog-tables.png" alt="Unity Catalog tables" width="800">
-
-</details>
-
-<details>
-<summary><b>Data quality</b></summary>
-
-<img src="images/quality-results.png" alt="Quality gate results" width="800">
-<img src="images/silver-run-log.png" alt="Silver run log" width="800">
-
-</details>
-
-<details>
-<summary><b>Gold and dbt docs</b></summary>
-
-<img src="images/dbt-lineage.png" alt="dbt lineage graph" width="800">
-<img src="images/dbt-docs-model.png" alt="dbt docs model page" width="800">
-<img src="images/dbt-build-log.png" alt="dbt build log" width="800">
-<img src="images/gold-sample-query.png" alt="A gold query" width="800">
-
-</details>
-
-<details>
-<summary><b>Testing</b></summary>
-
-<img src="images/pytest-results.png" alt="pytest results" width="800">
-
-</details>
 
 ## How to run it
 
