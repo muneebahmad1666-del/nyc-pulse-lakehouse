@@ -12,6 +12,7 @@ x-airflow-common: &airflow-common
     - .env
   environment: &airflow-common-env
     PYTHONPATH: /opt/airflow/src
+    DBT_PROFILES_DIR: /opt/airflow/dbt/nyc_gold
     AIRFLOW__CORE__EXECUTOR: CeleryExecutor
     AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
     AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres/airflow
@@ -30,6 +31,7 @@ x-airflow-common: &airflow-common
     - ./include:/opt/airflow/include
     - ./config:/opt/airflow/config
     - ./plugins:/opt/airflow/plugins
+    - ../databricks/gold:/opt/airflow/dbt
     - ./logs:/opt/airflow/logs
   user: "${AIRFLOW_UID:-50000}:0"
   depends_on: &airflow-common-depends-on

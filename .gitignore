@@ -1,9 +1,28 @@
+# Python and tests
 .venv/
+__pycache__/
+.pytest_cache/
+
+# Secrets and local config
 airflow/.env
+
+# Airflow
 airflow/requirements.txt
 airflow/logs/
+
+# dbt (gold project): files dbt generates on every run
+databricks/gold/nyc_gold/target/
+databricks/gold/nyc_gold/dbt_packages/
+databricks/gold/logs/
+databricks/gold/nyc_gold/logs/
+
+# Local Spark, created when you run the tests
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Scratch files
 *.zip
 out.json
 have.txt
 want.txt
-__pycache__/

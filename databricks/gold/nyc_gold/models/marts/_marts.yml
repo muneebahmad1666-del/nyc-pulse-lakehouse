@@ -1,0 +1,259 @@
+version: 2
+models:
+- name: mart_borough_daily_activity
+  description: 'Drill-across mart: 311 requests, permits issued and taxi trips side by side per day and borough,
+    joined only through the conformed dimensions dim_date and dim_borough.
+
+    '
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      arguments:
+        combination_of_columns:
+        - date_key
+        - borough_key
+  columns:
+  - name: date_key
+    description: "{{ doc('date_key') }}"
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_date')
+          field: date_key
+  - name: borough_key
+    description: "{{ doc('borough_key') }}"
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_borough')
+          field: borough_key
+  - name: requests_311
+    description: 311 requests created that day in the borough.
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 0
+  - name: permits_issued
+    description: Permits issued that day in the borough (deleted permits excluded).
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 0
+  - name: taxi_trips
+    description: Taxi and for-hire trips picked up that day in the borough (through `dim_zone`).
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 0
+- name: mart_311_resolution_by_borough_month
+  description: 'Grain: month x borough. 311 requests, how many were closed and how long that took. Requests with
+    no created date are left out.'
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      arguments:
+        combination_of_columns:
+        - year_month
+        - borough_key
+  - dbt_utils.expression_is_true:
+      arguments:
+        expression: closed_requests <= requests
+  columns:
+  - name: year_month
+    description: "{{ doc('year_month') }}"
+    data_tests:
+    - not_null
+    - dbt_expectations.expect_column_values_to_match_regex:
+        arguments:
+          regex: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        config:
+          tags:
+          - expectations
+  - name: borough_key
+    description: "{{ doc('borough_key') }}"
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_borough')
+          field: borough_key
+  - name: borough_name
+    description: Borough name, from `dim_borough`.
+  - name: requests
+    description: Requests created in the month.
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 1
+  - name: closed_requests
+    description: Of those, how many have a closed date.
+  - name: closed_rate
+    description: closed_requests / requests, between 0 and 1.
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 0
+          max_value: 1
+  - name: total_resolution_hours
+    description: Sum of hours from created to closed, over the closed requests.
+  - name: avg_resolution_hours
+    description: total_resolution_hours / closed_requests. Null when nothing was closed.
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 0
+- name: mart_permit_pipeline_month
+  description: 'Grain: month x borough. The permit pipeline: filed, deleted and issued permits and the average days
+    to issue. Deleted permits are not in filed or issued.'
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      arguments:
+        combination_of_columns:
+        - year_month
+        - borough_key
+  columns:
+  - name: year_month
+    description: "{{ doc('year_month') }}"
+    data_tests:
+    - not_null
+    - dbt_expectations.expect_column_values_to_match_regex:
+        arguments:
+          regex: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        config:
+          tags:
+          - expectations
+  - name: borough_key
+    description: "{{ doc('borough_key') }}"
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_borough')
+          field: borough_key
+  - name: borough_name
+    description: Borough name, from `dim_borough`.
+  - name: permits_filed
+    description: Permits filed in the month (by filing date), deleted ones excluded.
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 0
+  - name: permits_deleted
+    description: Deleted permits whose filing date is in the month.
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 0
+  - name: permits_issued
+    description: Permits issued in the month (by issuance date), deleted ones excluded.
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 0
+  - name: avg_days_to_issue
+    description: Average days from filing to issuance for the permits issued in the month. Negative source values
+      are ignored.
+- name: mart_citibike_station_month
+  description: 'Grain: month x start station. Trips, member and casual riders and the station''s rank in the month
+    (1 = busiest).'
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      arguments:
+        combination_of_columns:
+        - year_month
+        - start_station_key
+  - dbt_utils.expression_is_true:
+      arguments:
+        expression: member_trips + casual_trips + unknown_rider_trips = trips
+  columns:
+  - name: year_month
+    description: "{{ doc('year_month') }}"
+    data_tests:
+    - not_null
+    - dbt_expectations.expect_column_values_to_match_regex:
+        arguments:
+          regex: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        config:
+          tags:
+          - expectations
+  - name: start_station_key
+    description: 'Start station: see `dim_station`.'
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_station')
+          field: station_key
+  - name: station_name
+    description: Station name, from `dim_station`.
+  - name: latitude
+    description: Station latitude (median of the trip coordinates).
+  - name: longitude
+    description: Station longitude (median of the trip coordinates).
+  - name: trips
+    description: Rides that started at the station in the month.
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 1
+  - name: member_trips
+    description: Rides by members.
+  - name: casual_trips
+    description: Rides by casual riders.
+  - name: unknown_rider_trips
+    description: Rides whose rider type is missing in the source.
+  - name: total_duration_seconds
+    description: Sum of ride seconds.
+  - name: avg_duration_seconds
+    description: total_duration_seconds / trips.
+  - name: trips_rank_in_month
+    description: 1 = the station with the most trips that month (ties share a rank).
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 1
+- name: mart_city_monthly_summary
+  description: 'Grain: month (whole city). 311, permits, taxis and Citi Bike side by side, built from the facts
+    through dim_date.'
+  columns:
+  - name: year_month
+    description: "{{ doc('year_month') }}"
+    data_tests:
+    - unique
+    - not_null
+    - dbt_expectations.expect_column_values_to_match_regex:
+        arguments:
+          regex: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        config:
+          tags:
+          - expectations
+  - name: requests_311
+    description: 311 requests created in the month.
+  - name: requests_311_closed
+    description: Of those, how many have a closed date.
+  - name: permits_filed
+    description: Permits filed in the month (deleted excluded).
+  - name: permits_issued
+    description: Permits issued in the month (deleted excluded).
+  - name: taxi_trips
+    description: Taxi and for-hire trips in the month (all services).
+    data_tests:
+    - dbt_expectations.expect_column_values_to_be_between:
+        arguments:
+          min_value: 0
+        config:
+          tags:
+          - expectations
+  - name: avg_taxi_trip_minutes
+    description: Average minutes over the taxi trips that have a dropoff time.
+  - name: citibike_trips
+    description: Citi Bike rides in the month.
+  - name: avg_citibike_trip_minutes
+    description: Average Citi Bike ride minutes.
+  data_tests:
+  - dbt_expectations.expect_table_row_count_to_be_between:
+      arguments:
+        min_value: 1
+      config:
+        tags:
+        - expectations

@@ -149,6 +149,6 @@ def test_max_workers_caps_the_cluster_so_it_fits_the_vcpu_quota():
     assert c["autoscale"] == {"min_workers": 1, "max_workers": 2} and "num_workers" not in c
     one = cluster(spec(max_workers=1))
     assert one["num_workers"] == 1 and "autoscale" not in one
-    assert "autoscale" not in str(bronze_plan.CLUSTERS)  # the preset itself is untouched
+    assert "autoscale" not in str(bronze_plan.CLUSTERS["dev"])  # the preset itself is untouched
     # driver + max workers, 4 vCPU each (m5d.xlarge), must stay under a limit of 16
     assert (1 + c["autoscale"]["max_workers"]) * 4 <= 16

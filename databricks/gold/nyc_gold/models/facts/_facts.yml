@@ -1,0 +1,355 @@
+version: 2
+models:
+- name: fact_tlc_trips_daily
+  description: 'Grain: day x TLC service x pickup zone. Incremental by month (replace_where on year_month).'
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      arguments:
+        combination_of_columns:
+        - date_key
+        - service_key
+        - pickup_zone_key
+  - dbt_utils.expression_is_true:
+      arguments:
+        expression: trips_with_duration <= trips
+  - dbt_expectations.expect_table_row_count_to_be_between:
+      arguments:
+        min_value: 1
+      config:
+        tags:
+        - expectations
+  - dbt_expectations.expect_column_pair_values_A_to_be_greater_than_B:
+      arguments:
+        column_A: trips
+        column_B: trips_with_duration
+        or_equal: true
+      config:
+        tags:
+        - expectations
+  columns:
+  - name: date_key
+    description: "{{ doc('date_key') }}"
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_date')
+          field: date_key
+  - name: service_key
+    description: 'Service of the trip: see `dim_service`.'
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_service')
+          field: service_key
+    - dbt_expectations.expect_column_values_to_be_in_set:
+        arguments:
+          value_set:
+          - -1
+          - 1
+          - 2
+          - 3
+          - 4
+          quote_values: false
+        config:
+          tags:
+          - expectations
+  - name: pickup_zone_key
+    description: 'Pickup zone: see `dim_zone`. -1 when the trip has no pickup zone.'
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_zone')
+          field: zone_key
+  - name: year_month
+    description: "{{ doc('year_month') }}"
+    data_tests:
+    - dbt_expectations.expect_column_values_to_match_regex:
+        arguments:
+          regex: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        config:
+          tags:
+          - expectations
+  - name: trips
+    description: Number of trips in the group.
+    data_tests:
+    - not_null
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 1
+  - name: trips_with_duration
+    description: Trips that have a dropoff time (FHV trips may not).
+  - name: total_duration_minutes
+    description: Sum of trip minutes over the trips with a duration. Divide by trips_with_duration for the average.
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 0
+    - dbt_expectations.expect_column_values_to_be_between:
+        arguments:
+          min_value: 0
+        config:
+          tags:
+          - expectations
+- name: fact_citibike_trips_daily
+  description: 'Grain: day x start station x rider type x bike type. Incremental by month.'
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      arguments:
+        combination_of_columns:
+        - date_key
+        - start_station_key
+        - rider_type
+        - bike_type
+  - dbt_expectations.expect_table_row_count_to_be_between:
+      arguments:
+        min_value: 1
+      config:
+        tags:
+        - expectations
+  columns:
+  - name: date_key
+    description: "{{ doc('date_key') }}"
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_date')
+          field: date_key
+  - name: start_station_key
+    description: 'Start station: see `dim_station`. -1 when the trip has no start station.'
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_station')
+          field: station_key
+  - name: rider_type
+    description: member, casual or unknown (degenerate dimension).
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - member
+          - casual
+          - unknown
+  - name: bike_type
+    description: Bike type as in the source, or unknown (degenerate dimension).
+  - name: year_month
+    description: "{{ doc('year_month') }}"
+    data_tests:
+    - dbt_expectations.expect_column_values_to_match_regex:
+        arguments:
+          regex: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        config:
+          tags:
+          - expectations
+  - name: trips
+    description: Number of rides in the group.
+    data_tests:
+    - not_null
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 1
+  - name: total_duration_seconds
+    description: Sum of ride seconds. Divide by trips for the average.
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 0
+    - dbt_expectations.expect_column_values_to_be_between:
+        arguments:
+          min_value: 0
+        config:
+          tags:
+          - expectations
+- name: fact_311_requests_daily
+  description: 'Grain: day created x borough x complaint type.'
+  data_tests:
+  - dbt_utils.unique_combination_of_columns:
+      arguments:
+        combination_of_columns:
+        - date_key
+        - borough_key
+        - complaint_key
+  - dbt_utils.expression_is_true:
+      arguments:
+        expression: closed_requests <= requests
+  - dbt_expectations.expect_table_row_count_to_be_between:
+      arguments:
+        min_value: 1
+      config:
+        tags:
+        - expectations
+  - dbt_expectations.expect_column_pair_values_A_to_be_greater_than_B:
+      arguments:
+        column_A: requests
+        column_B: closed_requests
+        or_equal: true
+      config:
+        tags:
+        - expectations
+  columns:
+  - name: date_key
+    description: 'Day the request was created: see `dim_date`.'
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_date')
+          field: date_key
+  - name: borough_key
+    description: "{{ doc('borough_key') }}"
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_borough')
+          field: borough_key
+  - name: complaint_key
+    description: 'Agency + complaint type: see `dim_complaint_type`.'
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_complaint_type')
+          field: complaint_key
+  - name: requests
+    description: Requests created in the group.
+    data_tests:
+    - not_null
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 1
+  - name: closed_requests
+    description: Of those, how many have a closed date.
+  - name: total_resolution_hours
+    description: Sum of hours from created to closed, over the closed requests.
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 0
+    - dbt_expectations.expect_column_values_to_be_between:
+        arguments:
+          min_value: 0
+        config:
+          tags:
+          - expectations
+- name: fact_permits
+  description: 'Grain: one row per permit (current state). Filing, issuance and expiration are role-playing dates.'
+  columns:
+  - name: permit_si_no
+    description: 'The permit id: one row per permit (its current state).'
+    data_tests:
+    - unique
+    - not_null
+  - name: filing_date_key
+    description: Filing day. Role-playing use of `dim_date`.
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_date')
+          field: date_key
+  - name: issuance_date_key
+    description: Issuance day. Role-playing use of `dim_date`.
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_date')
+          field: date_key
+  - name: expiration_date_key
+    description: Expiration day. Role-playing use of `dim_date`.
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_date')
+          field: date_key
+  - name: borough_key
+    description: "{{ doc('borough_key') }}"
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_borough')
+          field: borough_key
+  - name: permit_type_key
+    description: 'Job, permit, subtype and work type: see `dim_permit_type`.'
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_permit_type')
+          field: permit_type_key
+  - name: permit_status
+    description: Permit status (ISSUED, RE-ISSUED, IN PROCESS, REVOKED).
+    data_tests:
+    - dbt_expectations.expect_column_values_to_be_in_set:
+        arguments:
+          value_set:
+          - ISSUED
+          - RE-ISSUED
+          - IN PROCESS
+          - REVOKED
+          row_condition: permit_status is not null
+        config:
+          tags:
+          - expectations
+          severity: warn
+  - name: is_deleted
+    description: True when the source soft-deleted the permit. Deleted permits stay in the fact.
+    data_tests:
+    - not_null
+  - name: permit_count
+    description: 'Always 1: sum it to count permits.'
+  - name: days_to_issue
+    description: Days from filing to issuance. Null when either date is missing or outside the calendar. Negative values come from the source and only warn.
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 0
+        config:
+          severity: warn
+    - dbt_expectations.expect_column_values_to_be_between:
+        arguments:
+          max_value: 3650
+          row_condition: days_to_issue is not null
+        config:
+          tags:
+          - expectations
+          severity: warn
+  - name: latitude
+    description: Property latitude.
+    data_tests:
+    - dbt_expectations.expect_column_values_to_be_between:
+        arguments:
+          min_value: 40.4
+          max_value: 41.0
+          row_condition: latitude is not null
+        config:
+          tags:
+          - expectations
+          severity: warn
+  - name: longitude
+    description: Property longitude.
+    data_tests:
+    - dbt_expectations.expect_column_values_to_be_between:
+        arguments:
+          min_value: -74.5
+          max_value: -73.5
+          row_condition: longitude is not null
+        config:
+          tags:
+          - expectations
+          severity: warn
+  data_tests:
+  - dbt_expectations.expect_table_row_count_to_be_between:
+      arguments:
+        min_value: 1
+      config:
+        tags:
+        - expectations

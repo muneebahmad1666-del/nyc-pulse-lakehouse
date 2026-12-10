@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: silver
+    description: "The clean silver Delta tables written by nyc_silver.py (registered as <catalog>.silver.<table>)."
+    database: "{{ target.database }}"
+    schema: silver
+    tables:
+      - name: permits
+        description: "Current state of every DOB permit (one row per permit_si_no, soft deletes kept as is_deleted)."
+      - name: nyc311
+        description: "311 service requests (one row per unique_key), coordinates rounded."
+      - name: citibike_trips
+        description: "Citi Bike trips, one schema for the old and new files."
+      - name: tlc_trips
+        description: "Yellow, green, FHV and HVFHV trips in one table (column service)."

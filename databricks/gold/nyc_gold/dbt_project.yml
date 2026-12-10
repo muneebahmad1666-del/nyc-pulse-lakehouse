@@ -1,0 +1,45 @@
+name: nyc_gold
+version: "1.0.0"
+config-version: 2
+profile: nyc_gold
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  date_start: "1980-01-01"          # dim_date range (permits go back decades)
+  date_end: "2035-12-31"
+  from_month: "2019-01"             # incremental facts rebuild every month from here (YYYY-MM)
+  reconcile_from_month: "2025-01"   # the silver-vs-gold reconciliation tests look at months from here
+
+models:
+  nyc_gold:
+    +file_format: delta
+    +materialized: table
+    # External tables in the same bucket layout as bronze and silver: s3://<bucket>/<env>/tables/gold/<table>.
+    # Without this, dbt creates managed tables in the metastore's own storage and nothing shows up in your bucket.
+    +location_root: "s3://{{ env_var('NYC_BUCKET', 'tb-scale-lakehouse-852824353987-us-east-1-an') }}/{{ target.name }}/tables/gold"
+    dimensions:
+      +tags: ["dimension"]
+      +docs:
+        node_color: "#4C78A8"
+    facts:
+      +tags: ["fact"]
+      +docs:
+        node_color: "#F58518"
+    marts:
+      +tags: ["mart"]
+      +docs:
+        node_color: "#54A24B"
+
+seeds:
+  nyc_gold:
+    taxi_zone_lookup:
+      +column_types:
+        LocationID: int
+        Borough: string
+        Zone: string
+        service_zone: string

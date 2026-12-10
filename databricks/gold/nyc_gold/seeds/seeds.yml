@@ -1,0 +1,7 @@
+version: 2
+seeds:
+  - name: taxi_zone_lookup
+    description: >
+      The TLC "Taxi Zone Lookup Table" (taxi_zone_lookup.csv from the TLC trip record data page). It ships EMPTY
+      (header only): download the CSV from TLC, replace this file, and run `dbt seed`. Until then every zone has
+      the Unknown borough and the models still build.

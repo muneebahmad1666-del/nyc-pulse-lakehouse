@@ -1,0 +1,215 @@
+version: 2
+models:
+- name: dim_date
+  description: 'Calendar dimension, 1980 to 2035 by default (vars date_start and date_end). Conformed: used by every fact. -1 is the Unknown member (no date, or a date outside the range).'
+  columns:
+  - name: date_key
+    description: "{{ doc('date_key') }}"
+    data_tests:
+    - unique
+    - not_null
+    - dbt_expectations.expect_column_values_to_be_between:
+        arguments:
+          min_value: 19000101
+          max_value: 20991231
+          row_condition: date_key <> -1
+        config:
+          tags:
+          - expectations
+  - name: full_date
+    description: The calendar day. Null for the Unknown member.
+  - name: calendar_year
+    description: Year, like 2025.
+  - name: calendar_quarter
+    description: Quarter of the year, 1 to 4.
+  - name: calendar_month
+    description: Month number, 1 to 12.
+  - name: month_name
+    description: Month name, like November.
+  - name: year_month
+    description: "{{ doc('year_month') }}"
+    data_tests:
+    - dbt_expectations.expect_column_values_to_match_regex:
+        arguments:
+          regex: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          row_condition: date_key <> -1
+        config:
+          tags:
+          - expectations
+  - name: day_of_month
+    description: Day of the month, 1 to 31.
+  - name: day_of_week
+    description: 1 = Sunday ... 7 = Saturday.
+    data_tests:
+    - dbt_utils.accepted_range:
+        arguments:
+          min_value: 1
+          max_value: 7
+  - name: day_name
+    description: Weekday name, like Monday.
+  - name: is_weekend
+    description: True for Saturday and Sunday.
+    data_tests:
+    - not_null
+  data_tests:
+  - dbt_expectations.expect_table_row_count_to_be_between:
+      arguments:
+        min_value: 365
+      config:
+        tags:
+        - expectations
+- name: dim_borough
+  description: 'The five boroughs. Conformed: shared by 311, permits and (through dim_zone) the taxi trips.'
+  columns:
+  - name: borough_key
+    description: "{{ doc('borough_key') }}"
+    data_tests:
+    - unique
+    - not_null
+  - name: borough_name
+    description: Borough name; Unknown for -1.
+    data_tests:
+    - unique
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - Unknown
+          - Bronx
+          - Brooklyn
+          - Manhattan
+          - Queens
+          - Staten Island
+  data_tests:
+  - dbt_expectations.expect_table_row_count_to_equal:
+      arguments:
+        value: 6
+      config:
+        tags:
+        - expectations
+- name: dim_service
+  description: The four TLC services.
+  columns:
+  - name: service_key
+    description: 'Key of the TLC service: 1 yellow, 2 green, 3 fhv, 4 fhvhv, -1 unknown.'
+    data_tests:
+    - unique
+    - not_null
+  - name: service_name
+    description: Short name as it appears in silver (column service).
+    data_tests:
+    - unique
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - unknown
+          - yellow
+          - green
+          - fhv
+          - fhvhv
+  - name: service_description
+    description: Readable name of the service.
+  data_tests:
+  - dbt_expectations.expect_table_row_count_to_equal:
+      arguments:
+        value: 5
+      config:
+        tags:
+        - expectations
+- name: dim_zone
+  description: 'TLC taxi zones (role-playing: pickup now, dropoff possible). Borough comes from the taxi_zone_lookup
+    seed.'
+  columns:
+  - name: zone_key
+    description: The TLC taxi zone (location id) itself; -1 is Unknown. Every zone seen in the trips has a row.
+    data_tests:
+    - unique
+    - not_null
+    - dbt_expectations.expect_column_values_to_be_between:
+        arguments:
+          min_value: 1
+          max_value: 265
+          row_condition: zone_key <> -1
+        config:
+          tags:
+          - expectations
+          severity: warn
+  - name: zone_name
+    description: Zone name from the taxi_zone_lookup seed; Unknown until the seed is filled.
+  - name: service_zone
+    description: TLC service zone from the seed (for example Boro Zone, Airports).
+  - name: borough_key
+    description: Borough of the zone, from the seed. See `dim_borough`.
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_borough')
+          field: borough_key
+- name: dim_station
+  description: Citi Bike stations.
+  columns:
+  - name: station_key
+    description: The Citi Bike station id itself (text); -1 is Unknown.
+    data_tests:
+    - unique
+    - not_null
+  - name: station_name
+    description: Station name.
+    data_tests:
+    - not_null
+  - name: latitude
+    description: Median latitude of the trip coordinates seen for the station.
+    data_tests:
+    - dbt_expectations.expect_column_values_to_be_between:
+        arguments:
+          min_value: 40.4
+          max_value: 41.0
+          row_condition: latitude is not null
+        config:
+          tags:
+          - expectations
+          severity: warn
+  - name: longitude
+    description: Median longitude of the trip coordinates seen for the station.
+    data_tests:
+    - dbt_expectations.expect_column_values_to_be_between:
+        arguments:
+          min_value: -74.5
+          max_value: -73.5
+          row_condition: longitude is not null
+        config:
+          tags:
+          - expectations
+          severity: warn
+- name: dim_complaint_type
+  description: 311 agency and complaint type.
+  columns:
+  - name: complaint_key
+    description: Hash of agency + complaint type (same macro in the dimension and the fact); -1 when both are missing.
+    data_tests:
+    - unique
+    - not_null
+  - name: agency
+    description: 311 agency code, like NYPD.
+  - name: agency_name
+    description: Full agency name.
+  - name: complaint_type
+    description: 311 complaint type, upper case.
+- name: dim_permit_type
+  description: DOB permit job type, permit type, subtype and work type.
+  columns:
+  - name: permit_type_key
+    description: Hash of job type + permit type + subtype + work type; -1 when all are missing.
+    data_tests:
+    - unique
+    - not_null
+  - name: job_type
+    description: DOB job type.
+  - name: permit_type
+    description: DOB permit type.
+  - name: permit_subtype
+    description: DOB permit subtype.
+  - name: work_type
+    description: DOB work type.
