@@ -10,8 +10,8 @@ governed by Unity Catalog and orchestrated by Airflow.
 
 ## Contents
 
-[Architecture](#architecture) · [Data sources](#data-sources) · [What gets built](#what-gets-built) ·
-[Key numbers](#key-numbers) · [Screenshots](#screenshots) · [How to run it](#how-to-run-it) · [Testing](#testing) ·
+[Architecture](#architecture) · [Screenshots](#screenshots) · [Data sources](#data-sources) · [What gets built](#what-gets-built) ·
+[Key numbers](#key-numbers) · [How to run it](#how-to-run-it) · [Testing](#testing) ·
 [dbt docs and logs](#dbt-docs-and-logs) · [Repository layout](#repository-layout) · [Lessons learned](#lessons-learned) ·
 [Known limitations](#known-limitations)
 
